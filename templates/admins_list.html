@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}Admin Users - Face Recognition Attendance{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h4 class="mb-0">Login users (Admins)</h4>
+    <a href="{{ url_for('admin_add') }}" class="btn btn-primary"><i class="bi bi-person-plus me-1"></i>Add admin</a>
+</div>
+<p class="text-muted small">Anyone listed here can log in with their own username and password. Add more users so you don't have to use only "admin".</p>
+<div class="card">
+    <div class="table-responsive">
+        <table class="table table-hover mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>Username</th>
+                    <th>Email</th>
+                    <th>Created</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for a in admins %}
+                <tr>
+                    <td><strong>{{ a.username }}</strong> {% if a.id == current_user.id %}<span class="badge bg-success">You</span>{% endif %}</td>
+                    <td>{{ a.email or '-' }}</td>
+                    <td>{{ a.created_at.strftime('%Y-%m-%d') if a.created_at else '-' }}</td>
+                    <td>
+                        {% if a.id != current_user.id %}
+                        <form action="{{ url_for('admin_delete', admin_id=a.id) }}" method="post" class="d-inline" onsubmit="return confirm('Remove this admin? They will not be able to login.');">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button type="submit" class="btn btn-sm btn-outline-danger">Remove</button>
+                        </form>
+                        {% else %}
+                        <span class="text-muted small">Cannot remove yourself</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="4" class="text-center text-muted py-4">No admins yet.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

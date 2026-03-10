@@ -126,6 +126,50 @@ def dashboard():
     )
 
 
+# ---------- Admin users (add more so you can login with any username/password) ----------
+@app.route("/admins")
+@login_required
+def admins_list():
+    admins = Admin.query.order_by(Admin.username).all()
+    return render_template("admins_list.html", admins=admins)
+
+
+@app.route("/admins/add", methods=["GET", "POST"])
+@login_required
+def admin_add():
+    if request.method == "POST":
+        data = (request.get_json(silent=True) or {}) if request.is_json else request.form
+        username = (data.get("username") or "").strip()
+        password = (data.get("password") or "").strip()
+        if not username or not password:
+            flash("Username and password are required.", "error")
+            return redirect(url_for("admin_add"))
+        if Admin.query.filter_by(username=username).first():
+            flash("That username already exists.", "error")
+            return redirect(url_for("admin_add"))
+        admin = Admin(username=username)
+        admin.set_password(password)
+        admin.email = (data.get("email") or "").strip() or None
+        db.session.add(admin)
+        db.session.commit()
+        flash(f"Admin '{username}' created. You can now login with that username and password.", "success")
+        return redirect(url_for("admins_list"))
+    return render_template("admin_add.html")
+
+
+@app.route("/admins/<int:admin_id>/delete", methods=["POST"])
+@login_required
+def admin_delete(admin_id):
+    admin = Admin.query.get_or_404(admin_id)
+    if admin.id == current_user.id:
+        flash("You cannot delete your own account.", "error")
+        return redirect(url_for("admins_list"))
+    db.session.delete(admin)
+    db.session.commit()
+    flash("Admin removed.", "success")
+    return redirect(url_for("admins_list"))
+
+
 # ---------- Persons (CRUD) ----------
 @app.route("/persons")
 @login_required

@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}Add admin - Face Recognition Attendance{% endblock %}
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-lg-6">
+        <div class="card">
+            <div class="card-header bg-white"><strong>Add login user (admin)</strong></div>
+            <div class="card-body">
+                <p class="text-muted small">Create a new username and password. That person can then log in to the system with their own credentials.</p>
+                <form method="post" action="{{ url_for('admin_add') }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <div class="mb-3">
+                        <label class="form-label">Username <span class="text-danger">*</span></label>
+                        <input type="text" name="username" class="form-control" required placeholder="e.g. tamima, john">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Password <span class="text-danger">*</span></label>
+                        <input type="password" name="password" class="form-control" required placeholder="Choose a password">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Email (optional)</label>
+                        <input type="email" name="email" class="form-control" placeholder="email@example.com">
+                    </div>
+                    <button type="submit" class="btn btn-primary">Create admin</button>
+                    <a href="{{ url_for('admins_list') }}" class="btn btn-outline-secondary">Cancel</a>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
