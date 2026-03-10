@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% block title %}Attendance - Face Recognition Attendance{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+    <h4 class="mb-0">Attendance Records</h4>
+</div>
+<div class="card mb-3">
+    <div class="card-body">
+        <form method="get" action="{{ url_for('attendance_list') }}" class="row g-2">
+            <div class="col-auto">
+                <label class="form-label mb-0">Date</label>
+                <input type="date" name="date" class="form-control" value="{{ date_filter or '' }}">
+            </div>
+            <div class="col-auto">
+                <label class="form-label mb-0">User ID</label>
+                <input type="text" name="user_id" class="form-control" placeholder="Filter by ID" value="{{ user_id_filter or '' }}">
+            </div>
+            <div class="col-auto d-flex align-items-end">
+                <button type="submit" class="btn btn-primary me-1">Filter</button>
+                <a href="{{ url_for('attendance_list') }}" class="btn btn-outline-secondary me-2">Clear</a>
+                <form method="post" action="{{ url_for('send_absent_emails') }}" class="d-inline" onsubmit="return confirm('Send absent notification emails to everyone who has no attendance for the selected date?');">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="date" value="{{ date_filter or '' }}">
+                    <button type="submit" class="btn btn-outline-warning" {% if not mail_configured %}title="Configure MAIL_* in .env first"{% endif %}><i class="bi bi-envelope me-1"></i>Send absent emails</button>
+                </form>
+                {% if not mail_configured %}
+                <span class="small text-muted ms-1">(Set MAIL_SERVER in .env for email)</span>
+                {% endif %}
+            </div>
+        </form>
+    </div>
+</div>
+<div class="card">
+    <div class="table-responsive">
+        <table class="table table-hover mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>Date</th>
+                    <th>Time</th>
+                    <th>User ID</th>
+                    <th>Name</th>
+                    <th>Department</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for a in pagination.items %}
+                <tr>
+                    <td>{{ a.date.strftime('%Y-%m-%d') }}</td>
+                    <td>{{ a.time_in.strftime('%H:%M:%S') }}</td>
+                    <td><strong>{{ a.person.user_id }}</strong></td>
+                    <td>{{ a.person.name }}</td>
+                    <td>{{ a.person.department or '-' }}</td>
+                    <td>
+                        <form action="{{ url_for('attendance_delete', att_id=a.id) }}" method="post" class="d-inline" onsubmit="return confirm('Delete this record?');">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token else '' }}">
+                            <button type="submit" class="btn btn-sm btn-outline-danger">Delete</button>
+                        </form>
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="6" class="text-center text-muted py-4">No attendance records.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% if pagination.pages > 1 %}
+    <div class="card-footer d-flex justify-content-between align-items-center">
+        <span class="text-muted">Page {{ pagination.page }} of {{ pagination.pages }}</span>
+        <nav>
+            <ul class="pagination pagination-sm mb-0">
+                <li class="page-item {% if not pagination.has_prev %}disabled{% endif %}">
+                    <a class="page-link" href="{{ url_for('attendance_list', page=pagination.prev_num, date=date_filter, user_id=user_id_filter) if pagination.has_prev else '#' }}">Previous</a>
+                </li>
+                <li class="page-item {% if not pagination.has_next %}disabled{% endif %}">
+                    <a class="page-link" href="{{ url_for('attendance_list', page=pagination.next_num, date=date_filter, user_id=user_id_filter) if pagination.has_next else '#' }}">Next</a>
+                </li>
+            </ul>
+        </nav>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

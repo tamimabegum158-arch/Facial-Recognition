@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}Edit Person - {{ person.name }}{% endblock %}
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-lg-6">
+        <div class="card">
+            <div class="card-header bg-white"><strong>Edit Person</strong> – {{ person.user_id }}</div>
+            <div class="card-body">
+                <form method="post" action="{{ url_for('person_edit', person_id=person.id) }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token else '' }}">
+                    <div class="mb-3">
+                        <label class="form-label">ID Number</label>
+                        <input type="text" class="form-control" value="{{ person.user_id }}" disabled>
+                        <small class="text-muted">ID cannot be changed (used for face data).</small>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Name <span class="text-danger">*</span></label>
+                        <input type="text" name="name" class="form-control" required value="{{ person.name or '' }}" placeholder="Full name">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Department / Class</label>
+                        <input type="text" name="department" class="form-control" value="{{ person.department or '' }}" placeholder="e.g. IT, Class 10-A">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Email</label>
+                        <input type="email" name="email" class="form-control" value="{{ person.email or '' }}" placeholder="email@example.com">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Phone</label>
+                        <input type="text" name="phone" class="form-control" value="{{ person.phone or '' }}" placeholder="Phone number">
+                    </div>
+                    <button type="submit" class="btn btn-primary">Update</button>
+                    <a href="{{ url_for('persons_list') }}" class="btn btn-outline-secondary">Cancel</a>
+                    <a href="{{ url_for('person_capture', person_id=person.id) }}" class="btn btn-outline-primary ms-1">Camera</a>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

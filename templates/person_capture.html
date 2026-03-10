@@ -1,0 +1,169 @@
+{% extends "base.html" %}
+{% block title %}Capture Face - {{ person.name }}{% endblock %}
+{% block content %}
+<div class="row">
+    <div class="col-lg-8">
+        <div class="card">
+            <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                <span><strong>Capture face images</strong> – {{ person.name }} ({{ person.user_id }})</span>
+                <a href="{{ url_for('persons_list') }}" class="btn btn-sm btn-outline-secondary">Back to list</a>
+            </div>
+            <div class="card-body">
+                <p class="text-muted">Capture <strong>1</strong> image. Look at the camera and keep a neutral expression. Good lighting improves accuracy.</p>
+                <div class="mb-3 position-relative">
+                    <button type="button" id="btnStartCamera" class="btn btn-outline-primary mb-2"><i class="bi bi-camera-video me-1"></i>Start camera</button>
+                    <video id="video" autoplay playsinline muted class="rounded w-100 d-none" style="max-height: 400px; background: #000;"></video>
+                    <div id="videoPlaceholder" class="rounded bg-dark text-white d-flex align-items-center justify-content-center" style="min-height: 300px;">Click "Start camera" to begin</div>
+                    <canvas id="canvas" class="d-none"></canvas>
+                </div>
+                <div class="d-flex align-items-center gap-3 flex-wrap">
+                    <button type="button" id="btnCapture" class="btn btn-primary" disabled><i class="bi bi-camera me-1"></i>Capture image</button>
+                    <span id="status" class="text-muted">0 / 1 captured</span>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-4">
+        <div class="card">
+            <div class="card-header bg-white"><strong>Captured</strong></div>
+            <div class="card-body">
+                <div id="thumbnails" class="d-flex flex-wrap gap-2"></div>
+                <hr>
+                <div id="trainSection">
+                    <button type="button" id="btnTrain" class="btn btn-success w-100" disabled><i class="bi bi-cpu me-1"></i>Train model</button>
+                    <p id="trainHint" class="small text-muted mt-2 mb-0">Train after capturing the image.</p>
+                </div>
+                <div id="trainedSection" class="d-none text-center py-2">
+                    <div class="rounded py-3 px-3 bg-success text-white fw-bold">Trained</div>
+                    <p id="trainedHint" class="small text-muted mt-2 mb-0">Training complete. Use Live Recognition to mark attendance.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script>
+(function() {
+    const captureCount = {{ capture_count }};
+    let captured = 0;
+    const video = document.getElementById('video');
+    const videoPlaceholder = document.getElementById('videoPlaceholder');
+    const btnStartCamera = document.getElementById('btnStartCamera');
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+    const btnCapture = document.getElementById('btnCapture');
+    const btnTrain = document.getElementById('btnTrain');
+    const status = document.getElementById('status');
+    const thumbnails = document.getElementById('thumbnails');
+    const trainSection = document.getElementById('trainSection');
+    const trainedSection = document.getElementById('trainedSection');
+    const trainHint = document.getElementById('trainHint');
+    const captureUrl = '{{ url_for("person_capture", person_id=person.id) }}';
+    const trainUrl = '{{ url_for("person_train", person_id=person.id) }}';
+
+    function setStatus(msg) { status.textContent = msg; }
+    function enableCapture(ok) { btnCapture.disabled = !ok; }
+
+    function startCamera() {
+        setStatus('Requesting camera...');
+        btnStartCamera.disabled = true;
+        navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } } })
+            .then(function(stream) {
+                video.srcObject = stream;
+                video.classList.remove('d-none');
+                videoPlaceholder.classList.add('d-none');
+                video.onloadedmetadata = function() {
+                    video.play().then(function() {
+                        setStatus('0 / ' + captureCount + ' captured – position your face and click Capture');
+                        enableCapture(true);
+                    }).catch(function() {
+                        setStatus('Click the video to start, then capture.');
+                        enableCapture(true);
+                    });
+                };
+            })
+            .catch(function(err) {
+                setStatus('Camera denied. Allow camera for this site and click Start camera again.');
+                btnStartCamera.disabled = false;
+                console.error(err);
+            });
+    }
+
+    btnStartCamera.addEventListener('click', startCamera);
+
+    function captureFrameToBlob(cb) {
+        var w = video.videoWidth, h = video.videoHeight;
+        if (!w || !h) { cb(null); return; }
+        canvas.width = w;
+        canvas.height = h;
+        ctx.drawImage(video, 0, 0);
+        canvas.toBlob(function(blob) { cb(blob); }, 'image/jpeg', 0.92);
+    }
+
+    btnCapture.addEventListener('click', function() {
+        if (captured >= captureCount || btnCapture.disabled) return;
+        captureFrameToBlob(function(blob) {
+            if (!blob) {
+                setStatus('Wait for camera, then try again.');
+                return;
+            }
+            setStatus('Saving...');
+            var form = new FormData();
+            form.append('image', blob, 'capture.jpg');
+            form.append('index', captured);
+            fetch(captureUrl, { method: 'POST', body: form })
+                .then(function(r) {
+                    if (!r.ok) return r.json().then(function(j) { throw new Error(j.message || 'Upload failed'); });
+                    return r.json();
+                })
+                .then(function(res) {
+                    if (res.success) {
+                        captured = res.count;
+                        setStatus(captured + ' / ' + captureCount + ' captured');
+                        var img = document.createElement('img');
+                        img.src = URL.createObjectURL(blob);
+                        img.style.width = '80px'; img.style.height = '80px'; img.style.objectFit = 'cover';
+                        thumbnails.appendChild(img);
+                        if (captured >= captureCount) {
+                            btnCapture.disabled = true;
+                            btnTrain.disabled = false;
+                            setStatus('All captured. Click Train model.');
+                        }
+                    } else {
+                        setStatus(res.message || 'Upload failed');
+                    }
+                })
+                .catch(function(err) {
+                    setStatus(err.message || 'Upload failed');
+                    console.error(err);
+                });
+        });
+    });
+
+    btnTrain.addEventListener('click', function() {
+        btnTrain.disabled = true;
+        btnTrain.textContent = 'Training...';
+        setStatus('Training...');
+        fetch(trainUrl, { method: 'POST' })
+            .then(function(r) { return r.json(); })
+            .then(function(data) {
+                if (data.success) {
+                    setStatus('Trained with ' + data.encodings_count + ' encodings.');
+                    trainSection.classList.add('d-none');
+                    trainedSection.classList.remove('d-none');
+                } else {
+                    btnTrain.disabled = false;
+                    btnTrain.textContent = 'Train model';
+                    setStatus(data.message || 'Training failed');
+                }
+            })
+            .catch(function() {
+                btnTrain.disabled = false;
+                btnTrain.textContent = 'Train model';
+                setStatus('Training failed');
+            });
+    });
+})();
+</script>
+{% endblock %}

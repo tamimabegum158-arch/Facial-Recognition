@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login - Face Recognition Attendance</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
+    <style>
+        body { min-height: 100vh; display: flex; align-items: center; justify-content: center; background: linear-gradient(160deg, #5c527f 0%, #4a4266 50%, #3d3555 100%); }
+        .login-card { max-width: 360px; box-shadow: 0 0.25rem 1rem rgba(0,0,0,.12); border: 1px solid #e8e4ee; }
+        .login-card .card-header { background: #5c527f; color: rgba(255,255,255,0.95); font-weight: 600; border: none; }
+        .login-card .btn-primary { background: #5c527f; border-color: #5c527f; }
+        .login-card .btn-primary:hover { background: #4a4266; border-color: #4a4266; }
+    </style>
+</head>
+<body>
+    <div class="card login-card">
+        <div class="card-header text-center py-3"><i class="bi bi-camera-fill me-2"></i>Face Recognition Attendance</div>
+        <div class="card-body p-4">
+            <form method="post" action="{{ url_for('login') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token else '' }}">
+                <div class="mb-3">
+                    <label class="form-label">Username</label>
+                    <input type="text" name="username" class="form-control" required autofocus>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Password</label>
+                    <input type="password" name="password" class="form-control" required>
+                </div>
+                <button type="submit" class="btn btn-primary w-100">Login</button>
+            </form>
+        </div>
+    </div>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

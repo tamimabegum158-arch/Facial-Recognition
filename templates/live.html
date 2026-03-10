@@ -1,0 +1,132 @@
+{% extends "base.html" %}
+{% block title %}Live Recognition - Face Recognition Attendance{% endblock %}
+{% block content %}
+<div class="row">
+    <div class="col-lg-8">
+        <div class="card">
+            <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                <strong>Real-time face recognition</strong>
+                <span id="status" class="badge bg-secondary">Starting...</span>
+            </div>
+            <div class="card-body">
+                <div class="position-relative rounded overflow-hidden bg-dark" style="max-height: 500px;">
+                    <video id="video" autoplay playsinline muted class="w-100" style="max-height: 500px;"></video>
+                    <div id="overlay" class="position-absolute top-0 start-0 w-100 h-100 d-flex align-items-center justify-content-center" style="pointer-events: none;">
+                        <div id="result" class="bg-dark bg-opacity-75 text-white rounded p-4 text-center d-none">
+                            <div id="resultName" class="fs-4 fw-bold"></div>
+                            <div id="resultId" class="text-white-50"></div>
+                            <div id="resultMsg" class="small mt-1"></div>
+                        </div>
+                        <div id="scanningHint" class="text-white-50 small">Show your face – recognizing automatically...</div>
+                    </div>
+                </div>
+                <p class="text-muted small mt-2 mb-0">Face is recognized automatically when you look at the camera. Attendance is marked once per day.</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-4">
+        <div class="card">
+            <div class="card-header bg-white"><strong>Last recognition</strong></div>
+            <div class="card-body">
+                <div id="lastLog" class="small text-muted">No recognition yet.</div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script>
+(function() {
+    const video = document.getElementById('video');
+    const result = document.getElementById('result');
+    const resultName = document.getElementById('resultName');
+    const resultId = document.getElementById('resultId');
+    const resultMsg = document.getElementById('resultMsg');
+    const scanningHint = document.getElementById('scanningHint');
+    const status = document.getElementById('status');
+    const lastLog = document.getElementById('lastLog');
+    const canvas = document.createElement('canvas');
+    const ctx = canvas.getContext('2d');
+    const recognizeUrl = '{{ url_for("api_recognize") }}';
+    let cooldownUntil = 0;
+    let inFlight = false;
+
+    function captureFrame() {
+        var w = video.videoWidth, h = video.videoHeight;
+        if (!w || !h) return null;
+        canvas.width = w;
+        canvas.height = h;
+        ctx.drawImage(video, 0, 0);
+        return canvas.toDataURL('image/jpeg', 0.85);
+    }
+
+    function runRecognition() {
+        if (!video.srcObject || video.readyState < 2) {
+            setTimeout(runRecognition, 300);
+            return;
+        }
+        if (video.videoWidth === 0 || video.videoHeight === 0) {
+            setTimeout(runRecognition, 300);
+            return;
+        }
+        var now = Date.now();
+        if (now < cooldownUntil) {
+            setTimeout(runRecognition, 350);
+            return;
+        }
+        if (inFlight) {
+            setTimeout(runRecognition, 400);
+            return;
+        }
+        var dataUrl = captureFrame();
+        if (!dataUrl) {
+            setTimeout(runRecognition, 400);
+            return;
+        }
+        inFlight = true;
+        fetch(recognizeUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ image: dataUrl })
+        })
+        .then(function(r) { return r.json(); })
+        .then(function(data) {
+            if (data.recognized && data.name) {
+                scanningHint.classList.add('d-none');
+                result.classList.remove('d-none');
+                resultName.textContent = data.name;
+                resultId.textContent = data.user_id;
+                resultMsg.textContent = data.attendance_marked ? 'Attendance marked.' : (data.message || '');
+                lastLog.innerHTML = '<strong>' + data.name + '</strong> (' + data.user_id + ') – ' + (data.attendance_marked ? 'Marked' : data.message || '') + '<br>' + (new Date().toLocaleTimeString());
+                cooldownUntil = Date.now() + 2500;
+            } else {
+                result.classList.add('d-none');
+                scanningHint.classList.remove('d-none');
+            }
+            inFlight = false;
+            setTimeout(runRecognition, 350);
+        })
+        .catch(function() {
+            inFlight = false;
+            setTimeout(runRecognition, 500);
+        });
+    }
+
+    navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } } })
+        .then(function(stream) {
+            video.srcObject = stream;
+            status.textContent = 'Live';
+            status.className = 'badge bg-success';
+            video.onloadedmetadata = function() {
+                video.play().catch(function() {});
+                runRecognition();
+            };
+        })
+        .catch(function() {
+            status.textContent = 'Camera denied';
+            status.className = 'badge bg-danger';
+            scanningHint.classList.add('d-none');
+        });
+})();
+</script>
+{% endblock %}

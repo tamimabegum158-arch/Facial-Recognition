@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}Monthly Report - {{ year }}-{{ '%02d'|format(month) }}{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+    <h4 class="mb-0">Monthly Attendance – {{ year }}-{{ '%02d'|format(month) }}</h4>
+    <div class="d-flex gap-2 align-items-center">
+        <form method="get" class="d-flex gap-2 align-items-center">
+            <input type="hidden" name="format" value="html">
+            <input type="number" name="year" value="{{ year }}" min="2020" max="2030" class="form-control form-control-sm" style="width:90px" onchange="this.form.submit()">
+            <select name="month" class="form-select form-select-sm" style="width:100px" onchange="this.form.submit()">
+                {% for m in range(1, 13) %}
+                <option value="{{ m }}" {% if m == month %}selected{% endif %}>{{ m }}</option>
+                {% endfor %}
+            </select>
+        </form>
+        <a href="{{ url_for('report_monthly', year=year, month=month, format='csv') }}" class="btn btn-sm btn-outline-secondary">CSV</a>
+        <a href="{{ url_for('report_monthly', year=year, month=month, format='xlsx') }}" class="btn btn-sm btn-outline-secondary">Excel</a>
+        <a href="{{ url_for('report_monthly', year=year, month=month, format='pdf') }}" class="btn btn-sm btn-outline-secondary">PDF</a>
+    </div>
+</div>
+<div class="card">
+    <div class="table-responsive">
+        <table class="table table-hover mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>Date</th>
+                    <th>Present Count</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for r in records %}
+                <tr>
+                    <td>{{ r.date.strftime('%Y-%m-%d') }}</td>
+                    <td><strong>{{ r.count }}</strong></td>
+                </tr>
+                {% else %}
+                <tr><td colspan="2" class="text-center text-muted py-4">No records for this month.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+<p class="text-muted small mt-2"><a href="{{ url_for('reports') }}">← Back to Reports</a></p>
+{% endblock %}

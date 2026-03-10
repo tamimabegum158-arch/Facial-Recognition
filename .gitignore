@@ -1,0 +1,28 @@
+# Python
+venv/
+__pycache__/
+*.py[cod]
+*.so
+.Python
+*.egg-info/
+dist/
+build/
+
+# Secrets – never commit
+.env
+.env.local
+.env.*.local
+*.pem
+
+# App data (recreate on server)
+attendance.db
+*.db
+face_dataset/
+face_encodings/
+reports/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
