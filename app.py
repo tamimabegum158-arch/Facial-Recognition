@@ -14,7 +14,7 @@ from flask_wtf.csrf import CSRFProtect
 from werkzeug.utils import secure_filename
 
 import base64
-from config import Config
+from config import Config, WORK_DIR
 from models import db, Admin, Person, Attendance
 
 # Optional: OpenCV/face recognition (skip on Vercel to avoid FUNCTION_INVOCATION_FAILED)
@@ -46,6 +46,19 @@ app.config.from_object(Config())
 csrf = CSRFProtect(app)
 CORS(app)
 db.init_app(app)
+
+# Ensure tables and default admin exist (required on Vercel where __main__ is not run)
+with app.app_context():
+    try:
+        WORK_DIR.mkdir(parents=True, exist_ok=True)
+    except OSError:
+        pass
+    db.create_all()
+    if not Admin.query.first():
+        admin = Admin(username="admin")
+        admin.set_password("admin123")
+        db.session.add(admin)
+        db.session.commit()
 
 # Email (optional)
 try:
