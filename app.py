@@ -14,11 +14,32 @@ from flask_wtf.csrf import CSRFProtect
 from werkzeug.utils import secure_filename
 
 import base64
-import cv2
-import numpy as np
 from config import Config
 from models import db, Admin, Person, Attendance
-from face_service import FaceService
+
+# Optional: OpenCV/face recognition (skip on Vercel to avoid FUNCTION_INVOCATION_FAILED)
+face_svc = None
+cv2 = None
+np = None
+if os.environ.get("VERCEL") != "1":
+    try:
+        import cv2 as _cv2
+        import numpy as _np
+        from face_service import FaceService
+        try:
+            Config().FACE_DATASET_DIR.mkdir(parents=True, exist_ok=True)
+            Config().FACE_ENCODINGS_DIR.mkdir(parents=True, exist_ok=True)
+        except OSError:
+            pass
+        face_svc = FaceService(
+            Config.FACE_DATASET_DIR,
+            Config.FACE_ENCODINGS_DIR,
+            tolerance=Config.FACE_MATCH_TOLERANCE,
+        )
+        cv2 = _cv2
+        np = _np
+    except Exception:
+        pass
 
 app = Flask(__name__)
 app.config.from_object(Config())
@@ -35,15 +56,6 @@ except ImportError:
 login_manager = LoginManager(app)
 login_manager.login_view = "login"
 login_manager.login_message = "Please log in to access this page."
-
-# Ensure dirs exist
-Config().FACE_DATASET_DIR.mkdir(parents=True, exist_ok=True)
-Config().FACE_ENCODINGS_DIR.mkdir(parents=True, exist_ok=True)
-face_svc = FaceService(
-    Config.FACE_DATASET_DIR,
-    Config.FACE_ENCODINGS_DIR,
-    tolerance=Config.FACE_MATCH_TOLERANCE,
-)
 
 
 @login_manager.user_loader
@@ -237,6 +249,8 @@ def person_edit(person_id):
 def person_capture(person_id):
     person = Person.query.get_or_404(person_id)
     if request.method == "POST":
+        if not face_svc:
+            return jsonify({"success": False, "message": "Face recognition not available on this server (e.g. Vercel). Deploy on Railway or a VPS for camera features."}), 503
         frame = None
         idx = 0
         # Prefer file upload (multipart/form-data) – more reliable than JSON base64
@@ -273,6 +287,8 @@ def person_capture(person_id):
 @login_required
 def person_train(person_id):
     person = Person.query.get_or_404(person_id)
+    if not face_svc:
+        return jsonify({"success": False, "message": "Face recognition not available on this server."}), 503
     count = face_svc.build_encodings_from_dataset(person.user_id)
     person.face_images_count = count
     person.encodings_path = str(face_svc._model_path)
@@ -285,12 +301,12 @@ def person_train(person_id):
 def person_delete(person_id):
     person = Person.query.get_or_404(person_id)
     user_id = person.user_id
-    # Remove dataset folder and retrain global model without this user
-    import shutil
-    d = face_svc.dataset_dir / user_id
-    if d.exists():
-        shutil.rmtree(d)
-    face_svc.retrain_all()
+    if face_svc:
+        import shutil
+        d = face_svc.dataset_dir / user_id
+        if d.exists():
+            shutil.rmtree(d)
+        face_svc.retrain_all()
     db.session.delete(person)
     db.session.commit()
     if request.is_json:
@@ -304,6 +320,8 @@ def person_delete(person_id):
 @csrf.exempt
 def api_recognize():
     """Accept a frame image, return recognized user_id and mark attendance if not duplicate."""
+    if not face_svc:
+        return jsonify({"success": True, "recognized": False, "message": "Face recognition not available on this server."})
     data = request.get_json(silent=True) or {}
     if not data or "image" not in data:
         return jsonify({"success": False, "message": "No image"}), 400
